@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.ts"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "e2e/**/*.ts"
+  ],
+  "ignoreDependencies": [
+    "@biomejs/biome",
+    "@stryker-mutator/core",
+    "@stryker-mutator/vitest-runner",
+    "@swc/core",
+    "oxlint",
+    "oxlint-tsgolint"
+  ]
+}

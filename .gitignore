@@ -1,0 +1,10 @@
+playwright-report/
+test-results/
+
+# Ajouté par le socle agentique (templates/stacks/ts)
+node_modules
+coverage/
+dist/
+reports/mutation/
+.stryker-tmp/
+*.tsbuildinfo

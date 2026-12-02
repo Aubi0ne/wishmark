@@ -1,0 +1,9 @@
+# Relecteurs obligatoires (avec la protection de branche « Require review from Code Owners »).
+# Les garde-fous et la CI ont un propriétaire humain : un agent ne les change pas seul.
+*                                  @Aubi0ne
+/scripts/agent-guard.sh            @Aubi0ne
+/scripts/check.sh                  @Aubi0ne
+/.github/                          @Aubi0ne
+/.githooks/                        @Aubi0ne
+/canaries/                         @Aubi0ne
+/.claude/settings.json             @Aubi0ne

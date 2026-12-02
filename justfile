@@ -1,0 +1,83 @@
+# Contrat attendu par le Home Repo (workflows), les hooks et la CI. Fichier protégé par le guard.
+# Les recettes propres à la stack (fix, lint, typecheck, unit, integration, verify…) vivent dans
+# stack.just, fourni par un profil de templates/stacks/ ou écrit à la main.
+# Livraison du kit (ADR 0002) : deploy.just et les recettes deploy/promote ci-dessous.
+# check/test passent par scripts/check.sh, qui affiche « RESULT: PASS » ou « RESULT: FAIL (<recette>) ».
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+import 'stack.just'
+import 'deploy.just'
+
+default:
+    @just --list
+
+# Une fois après le clone : active les hooks versionnés (pre-commit, commit-msg).
+setup:
+    git config core.hooksPath .githooks
+
+# Garde-fous transverses : diff vs base (AGENT_GUARD_BASE, défaut main). Ne jamais contourner.
+guard:
+    @./scripts/agent-guard.sh
+
+# Exigé avant tout commit agentique. `contract` (dérive des artefacts générés) si le projet le définit.
+check:
+    @./scripts/check.sh lint typecheck unit ?contract ?features canaries
+
+# Retour rapide pendant le travail : limité aux fichiers modifiés vs la base. Finir par `just check`.
+check-changed:
+    @./scripts/check.sh --changed lint typecheck unit ?features
+
+# Cartes de feature : chaque capacité visible a ses preuves exécutables (docs/features/).
+features:
+    @node scripts/check-feature-map.mjs
+
+# Blast radius depuis <base> (défaut : AGENT_GUARD_BASE, sinon origin/HEAD, sinon main) : high / medium / low.
+risk base="":
+    @node scripts/risk.mjs {{ quote(base) }}
+
+# Agrège les findings des runs (Archon, harness T3) et propose les motifs récurrents.
+guardrail-mine out="":
+    @if [ -n "{{ out }}" ]; then node scripts/guardrail-mine.mjs --out "{{ out }}"; else node scripts/guardrail-mine.mjs; fi
+
+# Suite complète, exigée par la CI.
+test:
+    @./scripts/check.sh check integration
+
+# Chaque garde-fou mord : voir canaries/.
+canaries:
+    @./scripts/canaries.sh
+
+# Livraison (lancée par la CI, jamais par un agent) : déploie l'artefact du commit et le vérifie ;
+# en échec, retour automatique au déploiement précédent. Tags deploy/<env>/<sha> et deployed/<env>.
+deploy env sha="":
+    @./scripts/deploy.sh {{ env }} {{ sha }}
+
+# Promotion du MÊME artefact, vérifié en <from>, vers <to> (approbation humaine portée par la CI).
+promote from to sha="":
+    @./scripts/promote.sh {{ from }} {{ to }} {{ sha }}
+
+# Aperçu du prochain CHANGELOG (Conventional Commits → git-cliff, cliff.toml).
+changelog:
+    @if command -v git-cliff >/dev/null; then git-cliff --unreleased; elif command -v uvx >/dev/null; then uvx git-cliff --unreleased; else npx --yes git-cliff --unreleased; fi
+
+# Tickets Jira Data Center (harness.json : "tickets.kind": "recipe"). Configurer JIRA_URL et
+# JIRA_TOKEN dans l'environnement du runner ; voir docs/agents/jira-recipe.md. Sans harness.json
+# en kind recipe, ces recettes ne sont jamais appelées.
+tickets-list out:
+    @node scripts/recipes/jira.mjs list {{ quote(out) }}
+
+tickets-fetch ref out:
+    @node scripts/recipes/jira.mjs fetch {{ quote(ref) }} {{ quote(out) }}
+
+tickets-is-done ref out:
+    @node scripts/recipes/jira.mjs isDone {{ quote(ref) }} {{ quote(out) }}
+
+tickets-claim ref:
+    @node scripts/recipes/jira.mjs claim {{ quote(ref) }}
+
+tickets-release ref reasonFile:
+    @node scripts/recipes/jira.mjs release {{ quote(ref) }} {{ quote(reasonFile) }}
+
+tickets-link-pr ref url:
+    @node scripts/recipes/jira.mjs linkPr {{ quote(ref) }} {{ quote(url) }}
